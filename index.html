@@ -6,11 +6,7 @@
   <meta name="theme-color" content="#000000" />
   <title>Wallet</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-
+  <link rel="apple-touch-icon" href="./icon.png" />
   <style>
     :root {
       --bg: #000000;
@@ -1260,6 +1256,14 @@
       return (sub.name || 'S').slice(0, 2).toUpperCase();
     }
 
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
     function getCategorySvg(cat, type) {
       if (type === 'income') return `<svg class="svg-icon" viewBox="0 0 24 24">${ICON_SET.up.svg}</svg>`;
       if (type === 'expense') return `<svg class="svg-icon" viewBox="0 0 24 24">${ICON_SET.down.svg}</svg>`;
@@ -1648,18 +1652,22 @@
             <span class="label-up">${formatDateHeading(dateKey)}</span>
             <span class="muted">${daySpentLKR > 0 ? '-' + formatMoney(fromLKR(daySpentLKR, state.currency)) + ' · ' : ''}${items.length}</span>
           </div>
-          ${items.map(t => `
+          ${items.map(t => {
+            const label = (t.title || '').trim() || (t.category || '').trim() || 'Transaction';
+            const sub = `${escapeHtml(t.type)}${t.sourceOfFund ? ' · ' + escapeHtml(t.sourceOfFund) : ''}`;
+            return `
             <div class="list-item" style="cursor:pointer;" onclick="openTransactionDetails('${t.id}')">
               <div class="row">
                 <div class="avatar">${getCategorySvg(t.category, t.type)}</div>
-                <div><div style="font-weight:600;">${t.category}</div><div class="muted">${t.type}${t.sourceOfFund ? ' · ' + t.sourceOfFund : ''}</div></div>
+                <div><div style="font-weight:600;">${escapeHtml(label)}</div><div class="muted">${sub}</div></div>
               </div>
               <div class="row">
                 <strong class="${t.type==='expense'?'debit-text':''}">${t.type==='expense'?'-':'+'}${formatMoney(t.amount, t.currency)}</strong>
                 ${allowDelete ? `<button class="pill outline danger-text" onclick="event.stopPropagation();deleteTransaction('${t.id}')">Del</button>` : ''}
               </div>
             </div>
-          `).join('')}
+          `;
+          }).join('')}
         </div>
       `;
       }).join('') || '<div class="card"><div class="muted">No transactions</div></div>';
@@ -2337,7 +2345,7 @@
 
       const q = (document.getElementById('tx-search')?.value || '').toLowerCase();
       const txFiltered = state.transactions
-        .filter(t => !q || t.category.toLowerCase().includes(q) || t.type.toLowerCase().includes(q) || (t.sourceOfFund || '').toLowerCase().includes(q));
+        .filter(t => !q || (t.title || '').toLowerCase().includes(q) || t.category.toLowerCase().includes(q) || t.type.toLowerCase().includes(q) || (t.sourceOfFund || '').toLowerCase().includes(q));
       document.getElementById('tx-list').innerHTML = renderGroupedTxHistory(txFiltered, true);
 
       document.getElementById('rate-usd').value = state.rates.USD;
