@@ -555,6 +555,19 @@
     }
     .account-card .big-num { font-size: 22px; font-weight: 700; margin: 10px 0 0; letter-spacing: -0.02em; }
     .nav-fab { position: fixed; right: max(18px, calc(50% - 252px)); bottom: calc(88px + env(safe-area-inset-bottom)); width: 54px; height: 54px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--accent); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55); cursor: pointer; z-index: 1050; transform: translateZ(0); }
+
+    .acc-section-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 14px 2px 8px;
+    }
+    .acc-section-title:first-child {
+      margin-top: 2px;
+    }
+
     .account-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -2336,7 +2349,7 @@
 
       const filteredAccs = state.accounts;
       const accListEl = document.getElementById('accounts-list');
-      accListEl.innerHTML = filteredAccs.map(a => `
+      const renderAccCard = (a) => `
         <div class="account-card" data-acc-id="${a.id}" onclick="handleAccountCardClick(event, '${a.id}')">
           <div class="row" style="justify-content:space-between;">
             <div class="row">
@@ -2350,7 +2363,19 @@
           </div>
           <div class="big-num" style="margin-top:12px;">${formatAccountBalance(a.balance, a.currency)}</div>
         </div>
-      `).join('') || '<div class="muted">No matching accounts</div>';
+      `;
+      const bankAccs = filteredAccs.filter(a => ['Saving', 'Money Market'].includes(a.type));
+      const utAccs = filteredAccs.filter(a => a.type === 'Unit Trust');
+      const holdingAccs = filteredAccs.filter(a => ['Gold', 'Crypto', 'Equities'].includes(a.type));
+      const uncategorizedAccs = filteredAccs.filter(a => !['Saving', 'Money Market', 'Unit Trust', 'Gold', 'Crypto', 'Equities'].includes(a.type));
+
+      const sections = [];
+      if (bankAccs.length) sections.push(`<div class="acc-section-title">Banks</div>` + bankAccs.map(renderAccCard).join(''));
+      if (utAccs.length) sections.push(`<div class="acc-section-title">Unit Trust</div>` + utAccs.map(renderAccCard).join(''));
+      if (holdingAccs.length) sections.push(`<div class="acc-section-title">Holdings</div>` + holdingAccs.map(renderAccCard).join(''));
+      if (uncategorizedAccs.length) sections.push(uncategorizedAccs.map(renderAccCard).join(''));
+
+      accListEl.innerHTML = sections.join('') || '<div class="muted">No matching accounts</div>';
       initAccountLongPressSort();
 
       const byCat = {};
