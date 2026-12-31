@@ -547,7 +547,7 @@
       vertical-align: middle;
     }
     .account-card .big-num { font-size: 22px; font-weight: 700; margin: 10px 0 0; letter-spacing: -0.02em; }
-    .nav-fab { position: fixed; right: max(18px, calc(50% - 252px)); bottom: calc(88px + env(safe-area-inset-bottom)); width: 54px; height: 54px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--accent); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55); cursor: pointer; z-index: 960; transform: translateZ(0); }
+    .nav-fab { position: fixed; right: max(18px, calc(50% - 252px)); bottom: calc(88px + env(safe-area-inset-bottom)); width: 54px; height: 54px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--accent); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55); cursor: pointer; z-index: 1050; transform: translateZ(0); }
     .account-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -969,7 +969,7 @@
   <!-- Account Details Sheet -->
   <div id="acc-detail-sheet" class="sheet-backdrop fullscreen hidden" onclick="backdropClose(event,'acc-detail-sheet')">
     <div class="sheet" id="acc-detail-body"></div>
-    <button id="acc-detail-fab" type="button" class="fab-btn" title="Add transaction" onclick="openTxSheet(currentDetailAccountId)"><svg class="svg-icon" style="width:24px;height:24px;" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button id="acc-detail-fab" type="button" class="fab-btn" style="z-index:1150;" title="Add transaction" onclick="openTxSheet(currentDetailAccountId)"><svg class="svg-icon" style="width:24px;height:24px;" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
   </div>
 
   <!-- Transaction Details Sheet -->
@@ -1320,7 +1320,7 @@
       }
       document.getElementById(id).classList.remove('hidden');
     }
-    function closeSheet(id) { document.getElementById(id).classList.add('hidden'); }
+    function closeSheet(id) { document.getElementById(id).classList.add('hidden'); if (id === 'acc-detail-sheet') currentDetailAccountId = null; }
     function backdropClose(e, id) { if (e.target.id === id) closeSheet(id); }
 
     let currentTab = 'home';
@@ -1654,7 +1654,20 @@
           </div>
           ${items.map(t => {
             const label = (t.title || '').trim() || (t.category || '').trim() || 'Transaction';
-            const sub = `${escapeHtml(t.type)}${t.sourceOfFund ? ' · ' + escapeHtml(t.sourceOfFund) : ''}`;
+            const fromAccObj = state.accounts.find(a => a.id === t.accountId);
+            const toAccObj = state.accounts.find(a => a.id === t.toAccountId);
+            let sign = t.type === 'expense' ? '-' : '+';
+            let extraInfo = t.sourceOfFund ? ' · ' + escapeHtml(t.sourceOfFund) : '';
+            if (t.type === 'transfer') {
+              if (currentDetailAccountId && t.toAccountId === currentDetailAccountId && t.accountId !== currentDetailAccountId) {
+                sign = '+';
+                extraInfo = ` · From ${escapeHtml(fromAccObj ? fromAccObj.name : 'Account')}`;
+              } else {
+                sign = '-';
+                extraInfo = ` · To ${escapeHtml(toAccObj ? toAccObj.name : 'Account')}`;
+              }
+            }
+            const sub = `${escapeHtml(t.type)}${extraInfo}`;
             return `
             <div class="list-item" style="cursor:pointer;" onclick="openTransactionDetails('${t.id}')">
               <div class="row">
@@ -1662,7 +1675,7 @@
                 <div><div style="font-weight:600;">${escapeHtml(label)}</div><div class="muted">${sub}</div></div>
               </div>
               <div class="row">
-                <strong class="${t.type==='expense'?'debit-text':''}">${t.type==='expense'?'-':'+'}${formatMoney(t.amount, t.currency)}</strong>
+                <strong class="${sign==='-'?'debit-text':''}">${sign}${formatMoney(t.amount, t.currency)}</strong>
                 ${allowDelete ? `<button class="pill outline danger-text" onclick="event.stopPropagation();deleteTransaction('${t.id}')">Del</button>` : ''}
               </div>
             </div>
@@ -1797,6 +1810,7 @@
       if (titleInp) titleInp.value = editTx ? (editTx.title || '') : '';
       const catInp = document.getElementById('tx-category');
       if (catInp && editTx) catInp.value = editTx.category || '';
+      if (txType === 'transfer' && toSel.value === sel.value && state.accounts.length > 1) { const alt = state.accounts.find(a => a.id !== sel.value); if (alt) toSel.value = alt.id; }
       openSheet('tx-sheet');
     }
 
@@ -1853,9 +1867,15 @@
       }
       const fromAcc = state.accounts.find(a => a.id === accountId);
       if (txType === 'transfer') {
+        if (!toAccountId || toAccountId === accountId) {
+          alert('Please select a different To Account for transfer.');
+          return;
+        }
         const toAcc = state.accounts.find(a => a.id === toAccountId);
-        if (fromAcc) fromAcc.balance -= fromLKR(toLKR(amount, currency), fromAcc.currency);
-        if (toAcc) toAcc.balance += fromLKR(toLKR(amount, currency), toAcc.currency);
+        const fromDelta = fromLKR(toLKR(amount, currency), fromAcc ? fromAcc.currency : currency);
+        const toDelta = fromLKR(toLKR(amount, currency), toAcc ? toAcc.currency : currency);
+        if (fromAcc) fromAcc.balance -= fromDelta;
+        if (toAcc) toAcc.balance += toDelta;
       } else if (fromAcc) {
         const delta = fromLKR(toLKR(amount, currency), fromAcc.currency);
         fromAcc.balance += txType === 'income' ? delta : -delta;
