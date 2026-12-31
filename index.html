@@ -599,6 +599,8 @@
       cursor: pointer;
     }
     .overflow-item:hover { background: var(--surface-3); }
+    .sheet-backdrop.hidden .fab-btn,
+    .sheet-backdrop.hidden .nav-fab { display: none !important; }
     .fab-btn {
       position: fixed;
       right: max(18px, calc(50% - 252px));
@@ -614,8 +616,9 @@
       justify-content: center;
       box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
       cursor: pointer;
-      z-index: 30;
+      z-index: 1150;
     }
+
     .svg-icon { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
     .svg-sm { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   </style>
@@ -887,11 +890,10 @@
           <button class="icon-btn" title="Back" onclick="closeSheet('sub-sheet')">←</button>
           <h3 style="margin:0;">Subscriptions</h3>
         </div>
-        <button class="icon-btn" onclick="closeSheet('sub-sheet')">✕</button>
+        <div class="row"><button type="button" class="pill active" onclick="tempSubPhoto=''; openSheet('sub-add-sheet');">+ Add</button><button class="icon-btn" onclick="closeSheet('sub-sheet')">✕</button></div>
       </div>
       <div id="sub-list" style="margin-bottom:14px;"></div>
-      <button type="button" class="nav-fab" title="Add Subscription" onclick="tempSubPhoto=''; openSheet('sub-add-sheet');"><svg class="svg-icon" style="width:24px;height:24px;" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-    </div>
+      </div>
   </div>
 
   <!-- Budget Sheet -->
@@ -909,8 +911,7 @@
       <input id="budget-name-input" placeholder="Budget name (e.g. Food, Fuel, Bills)" />
       <input id="budget-limit-input" type="number" step="100" placeholder="Monthly limit in LKR" />
       <button class="btn" onclick="saveBudgetLimit()">Add Budget</button>
-      <button type="button" class="nav-fab" title="New Budget" onclick="document.getElementById('budget-name-input').focus();"><svg class="svg-icon" style="width:24px;height:24px;" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-    </div>
+      </div>
   </div>
 
   <!-- Custom Account Sort Sheet -->
@@ -1320,7 +1321,8 @@
       }
       document.getElementById(id).classList.remove('hidden');
     }
-    function closeSheet(id) { document.getElementById(id).classList.add('hidden'); if (id === 'acc-detail-sheet') currentDetailAccountId = null; }
+    function closeSheet(id) { document.getElementById(id).classList.add('hidden'); if (id === 'acc-detail-sheet') currentDetailAccountId = null;
+      syncFloatingFabs(); }
     function backdropClose(e, id) { if (e.target.id === id) closeSheet(id); }
 
     let currentTab = 'home';
@@ -1724,6 +1726,7 @@
 
       `;
       openSheet('acc-detail-sheet');
+      syncFloatingFabs();
     }
 
     function deleteAccount(id) {
@@ -2249,6 +2252,16 @@
       render();
     }
 
+
+    function syncFloatingFabs() {
+      const anyOpenSheet = [...document.querySelectorAll('.sheet-backdrop')].some(el => !el.classList.contains('hidden'));
+      const accDetailOpen = !document.getElementById('acc-detail-sheet')?.classList.contains('hidden');
+      const accFab = document.getElementById('acc-fab');
+      const detailFab = document.getElementById('acc-detail-fab');
+      if (accFab) accFab.classList.toggle('hidden', currentTab !== 'accounts' || anyOpenSheet);
+      if (detailFab) detailFab.classList.toggle('hidden', !accDetailOpen);
+    }
+
     function render() {
       if (state.currency === 'USDT') state.currency = 'LKR';
       const hdrTitle = document.getElementById('hdr-page-title');
@@ -2260,8 +2273,7 @@
         hdrTitle.style.textTransform = currentTab === 'home' ? 'lowercase' : 'none';
         hdrTitle.classList.remove('hidden');
       }
-      const accFab = document.getElementById('acc-fab');
-      if (accFab) accFab.classList.toggle('hidden', currentTab !== 'accounts');
+      syncFloatingFabs();
       const txModeLbl = document.getElementById('tx-mode-label');
       const txModeBtn = document.getElementById('tx-mode-btn');
       if (txModeLbl) txModeLbl.textContent = state.txFullscreen !== false ? 'Full Screen' : 'Mini Screen';
