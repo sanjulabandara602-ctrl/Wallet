@@ -173,16 +173,15 @@
     }
     .sid-content { position: relative; z-index: 1; }
     .samsung-wordmark {
+      font-family: "SamsungSharpSans", "SamsungOne", "DejaVu Sans", "Arial Black", sans-serif;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      line-height: 1;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
       color: var(--text);
-      line-height: 1;
-    }
-    .samsung-wordmark svg {
-      height: 17px;
-      width: auto;
-      display: block;
     }
     .sid-device-sub {
       font-size: 13px;
@@ -238,8 +237,8 @@
     }
     .list-item:last-child { border-bottom: 0; padding-bottom: 0; }
     .avatar {
-      width: 46px;
-      height: 46px;
+      width: 44px;
+      height: 44px;
       border-radius: 14px;
       background: var(--surface-2);
       border: 1px solid var(--border);
@@ -252,7 +251,14 @@
       flex-shrink: 0;
       color: var(--text);
     }
-    .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    #home-accounts .avatar,
+    #accounts-list .avatar,
+    .account-card .avatar {
+      width: 50px;
+      height: 50px;
+      border-radius: 16px;
+    }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .btn {
       width: 100%;
       border: 1px solid var(--border);
@@ -620,13 +626,6 @@
       z-index: 1150;
     }
 
-
-    .account-card .avatar,
-    #home-accounts .avatar {
-      width: 52px;
-      height: 52px;
-      border-radius: 15px;
-    }
     .svg-icon { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
     .svg-sm { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   </style>
@@ -679,18 +678,7 @@
         <img id="sid-bg-img" class="bg-photo hidden" alt="" />
         <div class="sid-overlay"></div>
         <div class="sid-content row" style="justify-content:space-between;align-items:center;">
-          <span class="samsung-wordmark" aria-label="SAMSUNG ID">
-            <svg viewBox="0 0 280 34" fill="currentColor" aria-hidden="true">
-              <path d="M14 3C6 3 2 7 2 12c0 5 4 7 10 9l5 2c3 1 4 2 4 4 0 2-2 4-5 4s-5-2-5-5H2c0 6 5 10 12 10s12-4 12-10c0-6-4-8-11-10l-4-1c-3-1-4-2-4-4 0-2 2-3 4-3 3 0 4 1 5 4h6C26 6 21 3 14 3z"/>
-              <path d="M52 4 38 33h7l3-7h12l3 7h7L56 4h-4zm2 9 4 9h-8l4-9z"/>
-              <path d="M80 4h8l7 18L102 4h8v29h-6V13l-7 20h-4l-7-20v20h-6V4z"/>
-              <path d="M135 3c-7 0-11 4-11 9 0 5 4 7 10 9l5 2c3 1 4 2 4 4 0 2-2 4-5 4s-5-2-5-5h-6c0 6 5 10 12 10s12-4 12-10c0-6-4-8-11-10l-4-1c-3-1-4-2-4-4 0-2 2-3 4-3 3 0 4 1 5 4h6c0-6-5-9-11-9z"/>
-              <path d="M159 4h6v18c0 4 2 6 6 6s6-2 6-6V4h6v18c0 8-5 12-12 12s-12-4-12-12V4z"/>
-              <path d="M196 4h6l12 18V4h6v29h-6l-12-18v18h-6V4z"/>
-              <path d="M244 3c-9 0-15 6-15 15.5S235 34 244 34c6 0 11-3 13-8V18h-12v5h6v2c-1 2-3 3-6 3-5 0-9-4-9-10.5S239 8 244 8c3 0 6 1 7 4h6c-1-6-6-9-13-9z"/>
-              <rect x="271" y="4" width="6" height="29"/>
-            </svg>
-          </span>
+          <span class="samsung-wordmark" aria-label="Samsung ID">SAMSUNG <span style="letter-spacing:0.12em;opacity:0.85;margin-left:4px;">ID</span></span>
           <button type="button" class="sid-view-btn" onclick="event.stopPropagation(); requestSidDetails();">View</button>
         </div>
         <div class="sid-content">
@@ -845,7 +833,7 @@
       <span>Accounts</span>
     </button>
     <button class="nav-btn" data-tab="more" onclick="openSheet('more-sheet')">
-      <svg class="svg-sm" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="svg-sm" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>
       <span>More</span>
     </button>
     <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
