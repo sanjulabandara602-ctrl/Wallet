@@ -237,9 +237,9 @@
     }
     .list-item:last-child { border-bottom: 0; padding-bottom: 0; }
     .avatar {
-      width: 44px;
-      height: 44px;
-      border-radius: 14px;
+      width: 50px;
+      height: 50px;
+      border-radius: 16px;
       background: var(--surface-2);
       border: 1px solid var(--border);
       display: inline-flex;
@@ -356,9 +356,9 @@
       border: 0;
       background: transparent;
       color: var(--muted);
-      padding: 6px 10px;
+      padding: 7px 14px;
       border-radius: 999px;
-      font-size: 10px;
+      font-size: 10.5px;
       font-weight: 600;
       letter-spacing: -0.01em;
       cursor: pointer;
@@ -366,13 +366,19 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 2px;
-      min-height: 44px;
-      min-width: 54px;
+      gap: 3px;
+      min-height: 50px;
+      min-width: 66px;
       transition: background 180ms var(--ease), color 180ms var(--ease), transform 160ms var(--ease);
     }
-    .nav-btn .svg-sm { width: 17px; height: 17px; stroke-width: 1.85; }
-    .nav-btn.active { background: rgba(255, 255, 255, 0.16); color: var(--text); }
+    .nav-btn .svg-sm { width: 19px; height: 19px; stroke-width: 1.9; }
+    .nav-btn.active {
+      background: rgba(255, 255, 255, 0.22);
+      color: var(--text);
+      padding: 8px 18px;
+      min-width: 74px;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    }
     .danger-text { color: var(--danger); }
     .filter-row {
       display: flex;
@@ -547,6 +553,7 @@
       vertical-align: middle;
     }
     .account-card .big-num { font-size: 22px; font-weight: 700; margin: 10px 0 0; letter-spacing: -0.02em; }
+    .account-card .avatar { width: 54px; height: 54px; border-radius: 17px; }
     .nav-fab { position: fixed; right: max(18px, calc(50% - 252px)); bottom: calc(88px + env(safe-area-inset-bottom)); width: 54px; height: 54px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--accent); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55); cursor: pointer; z-index: 1050; transform: translateZ(0); }
     .account-card {
       background: var(--surface);
@@ -671,7 +678,27 @@
         <img id="sid-bg-img" class="bg-photo hidden" alt="" />
         <div class="sid-overlay"></div>
         <div class="sid-content row" style="justify-content:space-between;align-items:center;">
-          <span class="samsung-wordmark" aria-label="Samsung ID">SAMSUNG <span style="letter-spacing:0.12em;opacity:0.85;margin-left:4px;">ID</span></span>
+          <span class="samsung-wordmark" aria-label="Samsung ID" style="display:inline-flex;align-items:center;letter-spacing:0;">
+            <svg viewBox="0 0 218 28" height="17" fill="currentColor" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="SAMSUNG ID" style="display:block;overflow:visible;">
+              <!-- S -->
+              <path d="M12.6 21.8c0 1.4-1.1 2.2-3 2.2-2.2 0-3.4-.9-3.6-2.8H0c.2 4.4 3.4 6.8 9.6 6.8 5.9 0 9.4-2.5 9.4-6.7 0-3.9-2.4-5.7-7.4-7.1l-2.8-.8c-1.8-.5-2.5-1.1-2.5-2.2 0-1.1 1-1.9 2.7-1.9 1.9 0 3 .9 3.2 2.5h5.8C17.8 7.1 14.8 4.8 9.1 4.8 3.6 4.8.3 7.3.3 11.4c0 3.7 2.2 5.5 7 6.9l2.9.8c1.7.5 2.4 1.2 2.4 2.7z" transform="translate(0,-3)"/>
+              <!-- A (barless triangle) -->
+              <polygon points="31.5,1.8 24.4,24.8 29.8,24.8 34.1,8.6 38.4,24.8 43.9,24.8 36.8,1.8"/>
+              <!-- M -->
+              <polygon points="50.4,1.8 50.4,24.8 55.6,24.8 55.6,10.2 60.2,24.8 64.9,24.8 69.5,10.2 69.5,24.8 74.7,24.8 74.7,1.8 67.2,1.8 62.6,16.8 57.9,1.8"/>
+              <!-- S -->
+              <path d="M12.6 21.8c0 1.4-1.1 2.2-3 2.2-2.2 0-3.4-.9-3.6-2.8H0c.2 4.4 3.4 6.8 9.6 6.8 5.9 0 9.4-2.5 9.4-6.7 0-3.9-2.4-5.7-7.4-7.1l-2.8-.8c-1.8-.5-2.5-1.1-2.5-2.2 0-1.1 1-1.9 2.7-1.9 1.9 0 3 .9 3.2 2.5h5.8C17.8 7.1 14.8 4.8 9.1 4.8 3.6 4.8.3 7.3.3 11.4c0 3.7 2.2 5.5 7 6.9l2.9.8c1.7.5 2.4 1.2 2.4 2.7z" transform="translate(81.5,-3)"/>
+              <!-- U -->
+              <path d="M107.2 1.8v14.5c0 2.7 1.4 4.1 4.1 4.1s4.1-1.4 4.1-4.1V1.8h5.8v14.7c0 5.3-3.5 8.5-9.9 8.5s-9.9-3.2-9.9-8.5V1.8h5.8z" transform="translate(5.5,0)"/>
+              <!-- N -->
+              <polygon points="133.2,1.8 133.2,24.8 138.6,24.8 138.6,10.5 147.1,24.8 152.7,24.8 152.7,1.8 147.3,1.8 147.3,16.1 138.8,1.8"/>
+              <!-- G -->
+              <path d="M170.3 12.1v4.4h4.7v1.1c-.1 2.2-1.5 3.3-4.2 3.3-3.1 0-4.7-2-4.7-6.1v-3c0-4.1 1.6-6.1 4.7-6.1 2.4 0 3.8 1 4.1 3h5.7c-.4-4.7-3.7-7.4-9.8-7.4-6.6 0-10.5 3.8-10.5 10.5v3c0 6.7 3.9 10.5 10.5 10.5 6.4 0 9.9-3.4 9.9-9.7v-3.5h-10.4z" transform="translate(0.5,-0.2)"/>
+              <!-- ID -->
+              <rect x="193.5" y="1.8" width="5.6" height="23"/>
+              <path d="M204.2 1.8h6.4c6.1 0 9.4 3.4 9.4 10v3c0 6.6-3.3 10-9.4 10h-6.4v-23zm5.6 4.4v14.2h1.2c2.5 0 3.7-1.6 3.7-5.1v-4c0-3.5-1.2-5.1-3.7-5.1h-1.2z"/>
+            </svg>
+          </span>
           <button type="button" class="sid-view-btn" onclick="event.stopPropagation(); requestSidDetails();">View</button>
         </div>
         <div class="sid-content">
@@ -826,7 +853,7 @@
       <span>Accounts</span>
     </button>
     <button class="nav-btn" data-tab="more" onclick="openSheet('more-sheet')">
-      <svg class="svg-sm" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></svg>
+      <svg class="svg-sm" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
       <span>More</span>
     </button>
     <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
