@@ -2462,6 +2462,50 @@
       if (detailFab) detailFab.classList.toggle('hidden', !accDetailOpen);
     }
 
+
+    function getSubDaysRemaining(sub) {
+      if (sub && sub.startDate) {
+        const start = new Date(sub.startDate + 'T00:00:00');
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const cycleDays = Number(sub.cycleDays || 30);
+        if (!isNaN(start.getTime())) {
+          const diffDays = Math.floor((today - start) / 86400000);
+          if (diffDays <= 0) return Math.max(0, -diffDays);
+          const rem = cycleDays - (diffDays % cycleDays);
+          return rem === cycleDays ? 0 : rem;
+        }
+      }
+      return Math.max(0, Number(sub && sub.days != null ? sub.days : 30));
+    }
+
+    function getCurrentMonthCycleRange() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = now.getMonth();
+      const start = new Date(y, m, 1);
+      const end = new Date(y, m + 1, 0);
+      const fmt = d => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      return { start, end, label: `${fmt(start)} – ${fmt(end)}` };
+    }
+
+    function isInCurrentMonthCycle(dateStr) {
+      if (!dateStr) return false;
+      const now = new Date();
+      const prefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      return String(dateStr).startsWith(prefix);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('app-toast');
+      if (!el) return;
+      el.textContent = msg || '';
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
     function render() {
       if (state.currency === 'USDT') state.currency = 'LKR';
       const hdrTitle = document.getElementById('hdr-page-title');
