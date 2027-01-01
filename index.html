@@ -749,7 +749,7 @@
 
       <div class="card">
         <div class="row" style="justify-content:space-between;">
-          <span class="label-up">BUDGETS</span>
+          <span id="home-budget-title" class="label-up">BUDGETS</span>
           <button class="pill outline" onclick="openBudgetSheet()">Edit limit</button>
         </div>
         <div id="budget-headline" style="font-size:20px;font-weight:700;margin-top:8px;"></div>
@@ -1401,13 +1401,14 @@
         .replace(/'/g, '&#39;');
     }
     function getCategorySvg(cat, type) {
-      if (type === 'income') return `<svg class="svg-icon" viewBox="0 0 24 24">${ICON_SET.up.svg}</svg>`;
-      if (type === 'expense') return `<svg class="svg-icon" viewBox="0 0 24 24">${ICON_SET.down.svg}</svg>`;
-      if (type === 'transfer') return `<svg class="svg-icon" viewBox="0 0 24 24">${ICON_SET.transfer.svg}</svg>`;
+      const ashStyle = 'style="color:#9a9aa4;stroke:#9a9aa4;"';
+      if (type === 'income') return `<svg class="svg-icon" ${ashStyle} viewBox="0 0 24 24">${ICON_SET.down.svg}</svg>`;
+      if (type === 'expense') return `<svg class="svg-icon" ${ashStyle} viewBox="0 0 24 24">${ICON_SET.up.svg}</svg>`;
+      if (type === 'transfer') return `<svg class="svg-icon" ${ashStyle} viewBox="0 0 24 24">${ICON_SET.transfer.svg}</svg>`;
       const key = (cat || '').toLowerCase();
-      if (key === 'up' || key === 'income') return `<svg class="svg-icon" viewBox="0 0 24 24">${ICON_SET.up.svg}</svg>`;
-      if (key === 'transfer') return `<svg class="svg-icon" viewBox="0 0 24 24">${ICON_SET.transfer.svg}</svg>`;
-      return `<svg class="svg-icon" viewBox="0 0 24 24">${ICON_SET.down.svg}</svg>`;
+      if (key === 'down' || key === 'income') return `<svg class="svg-icon" ${ashStyle} viewBox="0 0 24 24">${ICON_SET.down.svg}</svg>`;
+      if (key === 'transfer') return `<svg class="svg-icon" ${ashStyle} viewBox="0 0 24 24">${ICON_SET.transfer.svg}</svg>`;
+      return `<svg class="svg-icon" ${ashStyle} viewBox="0 0 24 24">${ICON_SET.up.svg}</svg>`;
     }
 
     function compressPhotoDataUrl(dataUrl, maxSize = 256, quality = 0.85) {
@@ -1886,7 +1887,7 @@
       currentDetailAccountId = id;
       const acc = state.accounts.find(a => a.id === id);
       if (!acc) return;
-      const txns = state.transactions.filter(t => t.accountId === id || t.toAccountId === id);
+      const txns = state.transactions.filter(t => t.accountId === id || (t.type === 'transfer' && t.toAccountId === id));
       document.getElementById('acc-detail-body').innerHTML = `
         <div class="row" style="justify-content:space-between;margin-bottom:12px;">
           <div class="row">
@@ -1989,7 +1990,7 @@
         document.getElementById('tx-date').value = editTx.date || todayISO();
         document.getElementById('tx-source').value = editTx.sourceOfFund || '';
         selectedIcon = editTx.category || (txType === 'income' ? 'Investment' : 'Food');
-        selectedIcon = txType === 'income' ? 'up' : (txType === 'transfer' ? 'transfer' : 'down');
+        selectedIcon = txType === 'income' ? 'down' : (txType === 'transfer' ? 'transfer' : 'up');
         document.getElementById('tx-category').value = '';
       } else {
         if (presetAccountId) sel.value = presetAccountId;
@@ -2021,7 +2022,7 @@
       document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.txtype === t));
       document.getElementById('tx-to-wrap').classList.toggle('hidden', t !== 'transfer');
       document.getElementById('tx-source-wrap').classList.toggle('hidden', t !== 'income');
-      selectedIcon = t === 'income' ? 'up' : (t === 'transfer' ? 'transfer' : 'down');
+      selectedIcon = t === 'income' ? 'down' : (t === 'transfer' ? 'transfer' : 'up');
       renderIconGrid();
     }
 
@@ -2084,10 +2085,11 @@
       }
       const budgetId = (document.getElementById('tx-budget')?.value || '').trim();
       const sourceOfFund = txType === 'income' ? (document.getElementById('tx-source')?.value || '').trim() : '';
+      const safeToAccountId = txType === 'transfer' ? toAccountId : '';
       if (existingIdx > -1) {
-        state.transactions[existingIdx] = { id: editingTxId, date, type: txType, accountId, toAccountId, title, category, budgetId, receipt: tempTxReceipt || '', sourceOfFund, amount, currency };
+        state.transactions[existingIdx] = { id: editingTxId, date, type: txType, accountId, toAccountId: safeToAccountId, title, category, budgetId, receipt: tempTxReceipt || '', sourceOfFund, amount, currency };
       } else {
-        state.transactions.unshift({ id: 't' + Date.now(), date, type: txType, accountId, toAccountId, title, category, budgetId, receipt: tempTxReceipt || '', sourceOfFund, amount, currency });
+        state.transactions.unshift({ id: 't' + Date.now(), date, type: txType, accountId, toAccountId: safeToAccountId, title, category, budgetId, receipt: tempTxReceipt || '', sourceOfFund, amount, currency });
       }
       editingTxId = null;
       saveState();
@@ -2554,6 +2556,11 @@
       document.getElementById('budget-headline').innerHTML = over > 0
         ? `<span class="budget-over-text">${formatMoney(fromLKR(over, state.currency))}</span> over this month`
         : `${formatMoney(fromLKR(Math.max(0, -over), state.currency))} remaining`;
+      const budgetTitleEl = document.getElementById('home-budget-title');
+      if (budgetTitleEl) {
+        const bNames = Array.isArray(state.budgets) ? state.budgets.map(b => (b.name || '').trim()).filter(Boolean) : [];
+        budgetTitleEl.textContent = bNames.length ? bNames.join(' · ').toUpperCase() : 'BUDGETS';
+      }
       document.getElementById('budget-sub').textContent = `${cycle.label} · ${formatMoney(fromLKR(monthExpLKR, state.currency))} spent · ${formatMoney(fromLKR(state.budgetLimitLKR, state.currency))} total`;
 
       const totalLKR = state.accounts.reduce((s, a) => s + toLKR(a.balance, a.currency), 0);
