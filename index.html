@@ -1849,7 +1849,8 @@
             <span class="muted">${daySpentLKR > 0 ? '-' + formatMoney(fromLKR(daySpentLKR, state.currency)) + ' · ' : ''}${items.length}</span>
           </div>
           ${items.map(t => {
-            const label = (t.title || '').trim() || (t.category || '').trim() || 'Transaction';
+            const rawCat = ['up', 'down'].includes((t.category || '').trim().toLowerCase()) ? '' : (t.category || '').trim();
+            const label = (t.title || '').trim() || rawCat || 'Transaction';
             const fromAccObj = state.accounts.find(a => a.id === t.accountId);
             const toAccObj = state.accounts.find(a => a.id === t.toAccountId);
             let sign = t.type === 'expense' ? '-' : '+';
@@ -2000,7 +2001,7 @@
         document.getElementById('tx-date').value = todayISO();
         document.getElementById('tx-source').value = '';
         document.getElementById('tx-source-wrap').classList.toggle('hidden', txType !== 'income');
-        document.getElementById('tx-category').value = selectedIcon;
+        document.getElementById('tx-category').value = '';
       }
       renderIconGrid();
       updateTxPreview();
@@ -2049,7 +2050,7 @@
       const accountId = document.getElementById('tx-account').value;
       const toAccountId = document.getElementById('tx-to-account').value;
       const title = (document.getElementById('tx-title')?.value || '').trim();
-      const category = document.getElementById('tx-category').value.trim() || (txType === 'income' ? 'Income' : (txType === 'transfer' ? 'Transfer' : 'Expense'));
+      const category = document.getElementById('tx-category').value.trim();
       const amount = parseFloat(document.getElementById('tx-amount').value);
       const currency = document.getElementById('tx-currency').value;
       const date = document.getElementById('tx-date').value || todayISO();
@@ -2548,7 +2549,7 @@
       document.getElementById('spent-today').textContent = formatMoney(fromLKR(spentTodayLKR, state.currency));
 
       const cycle = getCurrentMonthCycleRange();
-      const monthExpLKR = state.transactions.filter(t => t.type === 'expense' && isInCurrentMonthCycle(t.date)).reduce((s, t) => s + toLKR(t.amount, t.currency), 0);
+      const monthExpLKR = state.transactions.filter(t => t.type === 'expense' && t.budgetId && isInCurrentMonthCycle(t.date)).reduce((s, t) => s + toLKR(t.amount, t.currency), 0);
       const over = monthExpLKR - state.budgetLimitLKR;
       const bar = document.getElementById('budget-bar');
       bar.style.width = Math.min(100, (monthExpLKR / Math.max(1, state.budgetLimitLKR)) * 100) + '%';
