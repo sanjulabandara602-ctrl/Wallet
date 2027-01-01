@@ -1240,12 +1240,32 @@
 
     let state = loadState();
     function loadState() {
+      const def = defaultState();
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        const parsed = raw ? JSON.parse(raw) : null;
-        return parsed ? { ...defaultState(), ...parsed, rates: { ...DEFAULT_RATES, ...(parsed.rates || {}) } } : defaultState();
+        let parsed = raw ? JSON.parse(raw) : null;
+        if (!parsed) {
+          for (const legacyKey of ['wallet_pwa_v3_state', 'wallet_pwa_v2_state', 'wallet_pwa_v1_state', 'wallet_state']) {
+            const legacyRaw = localStorage.getItem(legacyKey);
+            if (legacyRaw) {
+              try { parsed = JSON.parse(legacyRaw); break; } catch {}
+            }
+          }
+        }
+        if (!parsed) return def;
+        const merged = {
+          ...def,
+          ...parsed,
+          rates: { ...DEFAULT_RATES, ...(parsed.rates || {}) },
+          samsungId: { ...def.samsungId, ...(parsed.samsungId || {}) },
+          accounts: Array.isArray(parsed.accounts) && parsed.accounts.length ? parsed.accounts : def.accounts,
+          subscriptions: Array.isArray(parsed.subscriptions) && parsed.subscriptions.length ? parsed.subscriptions : def.subscriptions,
+          budgets: Array.isArray(parsed.budgets) && parsed.budgets.length ? parsed.budgets : def.budgets,
+          transactions: Array.isArray(parsed.transactions) && parsed.transactions.length ? parsed.transactions : def.transactions
+        };
+        return merged;
       } catch {
-        return defaultState();
+        return def;
       }
     }
     const LOGO_DB_NAME = 'wallet_logos_db_v1';
