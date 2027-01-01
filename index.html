@@ -55,6 +55,21 @@
       --danger-soft: rgba(239, 68, 68, 0.16);
       --nav-bg: rgba(18, 18, 22, 0.92);
     }
+    [data-theme="blue"] {
+      --bg: #0d0e14;
+      --surface: #171923;
+      --surface-2: #222533;
+      --surface-3: #2d3142;
+      --border: rgba(255, 255, 255, 0.11);
+      --border-strong: rgba(0, 180, 255, 0.42);
+      --text: #f3f6fb;
+      --muted: #98a2b3;
+      --accent: #00a8ff;
+      --accent-ink: #ffffff;
+      --danger: #ff4d6d;
+      --danger-soft: rgba(255, 77, 109, 0.18);
+      --nav-bg: rgba(23, 25, 35, 0.94);
+    }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
       margin: 0;
@@ -538,7 +553,25 @@
       padding: calc(16px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom));
     }
     .sheet-backdrop.fullscreen .sheet-handle { display: none; }
-    .debit-text { color: #9a9aa4; }
+    .tx-badge {
+      width: 44px !important;
+      height: 44px !important;
+      border-radius: 14px !important;
+      border: 1px solid transparent !important;
+    }
+    .tx-badge.income {
+      background: rgba(16, 185, 129, 0.16) !important;
+      border-color: rgba(16, 185, 129, 0.35) !important;
+      color: #22c55e !important;
+    }
+    .tx-badge.expense {
+      background: rgba(239, 68, 68, 0.16) !important;
+      border-color: rgba(239, 68, 68, 0.35) !important;
+      color: #ef4444 !important;
+    }
+    .tx-amt-income { color: #22c55e !important; }
+    .tx-amt-expense { color: #ef4444 !important; }
+    .debit-text { color: #ef4444; }
     .last4-badge {
       display: inline-flex;
       align-items: center;
@@ -817,6 +850,7 @@
             <button class="pill" data-theme-opt="dark" onclick="setTheme('dark')">Dark</button>
             <button class="pill" data-theme-opt="light" onclick="setTheme('light')">Light</button>
             <button class="pill" data-theme-opt="samsung" onclick="setTheme('samsung')">Samsung</button>
+            <button class="pill" data-theme-opt="blue" onclick="setTheme('blue')">Blue</button>
           </div>
         </div>
         <div class="row" style="justify-content:space-between;margin-bottom:12px;">
@@ -1400,15 +1434,15 @@
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
     }
-    function getCategorySvg(cat, type) {
-      const ashStyle = 'style="color:#9a9aa4;stroke:#9a9aa4;"';
-      if (type === 'income') return `<svg class="svg-icon" ${ashStyle} viewBox="0 0 24 24">${ICON_SET.down.svg}</svg>`;
-      if (type === 'expense') return `<svg class="svg-icon" ${ashStyle} viewBox="0 0 24 24">${ICON_SET.up.svg}</svg>`;
-      if (type === 'transfer') return `<svg class="svg-icon" ${ashStyle} viewBox="0 0 24 24">${ICON_SET.transfer.svg}</svg>`;
+    function getCategorySvg(cat, type, dir) {
+      const isIncome = type === 'income' || (type === 'transfer' && dir === 'in');
+      const isExpense = type === 'expense' || (type === 'transfer' && dir !== 'in');
+      if (isIncome) return `<svg class="svg-icon" style="color:#22c55e;stroke:#22c55e;" viewBox="0 0 24 24">${ICON_SET.up.svg}</svg>`;
+      if (isExpense) return `<svg class="svg-icon" style="color:#ef4444;stroke:#ef4444;" viewBox="0 0 24 24">${ICON_SET.down.svg}</svg>`;
+      if (type === 'transfer') return `<svg class="svg-icon" style="color:#ef4444;stroke:#ef4444;" viewBox="0 0 24 24">${ICON_SET.transfer.svg}</svg>`;
       const key = (cat || '').toLowerCase();
-      if (key === 'down' || key === 'income') return `<svg class="svg-icon" ${ashStyle} viewBox="0 0 24 24">${ICON_SET.down.svg}</svg>`;
-      if (key === 'transfer') return `<svg class="svg-icon" ${ashStyle} viewBox="0 0 24 24">${ICON_SET.transfer.svg}</svg>`;
-      return `<svg class="svg-icon" ${ashStyle} viewBox="0 0 24 24">${ICON_SET.up.svg}</svg>`;
+      if (key === 'income') return `<svg class="svg-icon" style="color:#22c55e;stroke:#22c55e;" viewBox="0 0 24 24">${ICON_SET.up.svg}</svg>`;
+      return `<svg class="svg-icon" style="color:#ef4444;stroke:#ef4444;" viewBox="0 0 24 24">${ICON_SET.down.svg}</svg>`;
     }
 
     function compressPhotoDataUrl(dataUrl, maxSize = 256, quality = 0.85) {
@@ -1562,10 +1596,10 @@
       render();
     }
     function applyTheme() {
-      const t = ['dark', 'light', 'samsung'].includes(state.theme) ? state.theme : 'dark';
+      const t = ['dark', 'light', 'samsung', 'blue'].includes(state.theme) ? state.theme : 'dark';
       document.documentElement.setAttribute('data-theme', t);
-      const labelMap = { dark: 'True Black Dark Mode', light: 'Light Mode', samsung: 'Samsung Pass Dark Mode' };
-      const colorMap = { dark: '#000000', light: '#ffffff', samsung: '#050507' };
+      const labelMap = { dark: 'True Black Dark Mode', light: 'Light Mode', samsung: 'Samsung Pass Dark Mode', blue: 'Blue Ocean Dark Mode' };
+      const colorMap = { dark: '#000000', light: '#ffffff', samsung: '#050507', blue: '#0d0e14' };
       const lbl = document.getElementById('theme-label');
       if (lbl) lbl.textContent = labelMap[t];
       const meta = document.querySelector('meta[name="theme-color"]');
@@ -1865,14 +1899,17 @@
               }
             }
             const sub = `${escapeHtml(t.type)}${extraInfo}`;
+            const dir = sign === '+' ? 'in' : 'out';
+            const badgeTone = dir === 'in' ? 'income' : 'expense';
+            const amtTone = dir === 'in' ? 'tx-amt-income' : 'tx-amt-expense';
             return `
             <div class="list-item" style="cursor:pointer;" onclick="openTransactionDetails('${t.id}')">
               <div class="row">
-                <div class="avatar">${getCategorySvg(t.category, t.type)}</div>
+                <div class="avatar tx-badge ${badgeTone}">${getCategorySvg(t.category, t.type, dir)}</div>
                 <div><div style="font-weight:600;">${escapeHtml(label)}</div><div class="muted">${sub}</div></div>
               </div>
               <div class="row">
-                <strong class="${sign==='-'?'debit-text':''}">${sign}${formatMoney(t.amount, t.currency)}</strong>
+                <strong class="${amtTone}">${sign}${formatMoney(t.amount, t.currency)}</strong>
                 ${allowDelete ? `<button class="pill outline danger-text" onclick="event.stopPropagation();deleteTransaction('${t.id}')">Del</button>` : ''}
               </div>
             </div>
