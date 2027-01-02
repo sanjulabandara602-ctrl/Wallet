@@ -672,6 +672,63 @@
       z-index: 1150;
     }
 
+    .tx-select-check {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      border: 2px solid var(--border-strong);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--accent-ink);
+      background: transparent;
+      transition: background 140ms var(--ease), border-color 140ms var(--ease);
+    }
+    .tx-select-check.checked {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    .tx-row-selected {
+      background: rgba(0, 168, 255, 0.10);
+      border-radius: 14px;
+      padding-left: 8px !important;
+      padding-right: 8px !important;
+    }
+    .bulk-action-bar {
+      position: fixed;
+      left: 50%;
+      bottom: calc(82px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      width: calc(100% - 32px);
+      max-width: 508px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+      z-index: 1180;
+    }
+    .tx-filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .tx-cal-pop {
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
     .toast-pill {
       position: fixed;
       left: 50%;
@@ -831,9 +888,31 @@
     <section id="tab-transactions" class="tab-pane hidden">
       <div class="row" style="justify-content:space-between;margin-bottom:12px;">
         <h2 style="margin:0;font-size:24px;">Transactions</h2>
-        <button class="pill active" onclick="openTxSheet()">+ New</button>
+        <div class="row">
+          <button id="tx-cal-btn" type="button" class="icon-btn" title="Filter by Date / Month" onclick="toggleTxCalendarFilter()">
+            <svg class="svg-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          </button>
+          <button class="pill active" onclick="openTxSheet()">+ New</button>
+        </div>
+      </div>
+      <div id="tx-cal-panel" class="tx-cal-pop hidden">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+          <span class="label-up">FILTER BY DATE OR MONTH</span>
+          <button type="button" class="pill outline" onclick="clearTxDateFilter()">Clear</button>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="muted" style="display:block;margin-bottom:4px;">By Date</label>
+            <input id="tx-filter-date" type="date" style="margin-bottom:0;" onchange="onTxDateFilterChange('date')" />
+          </div>
+          <div>
+            <label class="muted" style="display:block;margin-bottom:4px;">By Month</label>
+            <input id="tx-filter-month" type="month" style="margin-bottom:0;" onchange="onTxDateFilterChange('month')" />
+          </div>
+        </div>
       </div>
       <input id="tx-search" placeholder="Search category or account..." oninput="render()" />
+      <div id="tx-active-filter-chip" class="hidden" style="margin-bottom:10px;"></div>
       <div id="tx-list"></div>
     </section>
 
@@ -1902,15 +1981,22 @@
             const dir = sign === '+' ? 'in' : 'out';
             const badgeTone = dir === 'in' ? 'income' : 'expense';
             const amtTone = dir === 'in' ? 'tx-amt-income' : 'tx-amt-expense';
+            const isSelected = selectedTxIds.has(t.id);
             return `
-            <div class="list-item" style="cursor:pointer;" onclick="openTransactionDetails('${t.id}')">
+            <div class="list-item ${isSelected ? 'tx-row-selected' : ''}" data-tx-id="${t.id}" style="cursor:pointer;user-select:none;"
+              onpointerdown="startTxLongPress('${t.id}', event)"
+              onpointerup="cancelTxLongPress()"
+              onpointercancel="cancelTxLongPress()"
+              onpointermove="cancelTxLongPress()"
+              oncontextmenu="event.preventDefault(); enterTxSelectMode('${t.id}');"
+              onclick="handleTxRowClick('${t.id}')">
               <div class="row">
-                <div class="avatar tx-badge ${badgeTone}">${getCategorySvg(t.category, t.type, dir)}</div>
+                ${txSelectMode ? `<span class="tx-select-check ${isSelected ? 'checked' : ''}">${isSelected ? '✓' : ''}</span>` : `<div class="avatar tx-badge ${badgeTone}">${getCategorySvg(t.category, t.type, dir)}</div>`}
                 <div><div style="font-weight:600;">${escapeHtml(label)}</div><div class="muted">${sub}</div></div>
               </div>
               <div class="row">
                 <strong class="${amtTone}">${sign}${formatMoney(t.amount, t.currency)}</strong>
-                ${allowDelete ? `<button class="pill outline danger-text" onclick="event.stopPropagation();deleteTransaction('${t.id}')">Del</button>` : ''}
+                ${allowDelete && !txSelectMode ? `<button class="pill outline danger-text" onclick="event.stopPropagation();deleteTransaction('${t.id}')">Del</button>` : ''}
               </div>
             </div>
           `;
@@ -2243,6 +2329,177 @@
       const el = document.getElementById('backup-status');
       if (el) el.textContent = msg || '';
     }
+    let txSelectMode = false;
+    let selectedTxIds = new Set();
+    let txLongPressTimer = null;
+    let suppressTxClick = false;
+    let txFilterDate = '';
+    let txFilterMonth = '';
+    let pendingImportData = null;
+
+    function startTxLongPress(id, e) {
+      if (txSelectMode) return;
+      if (e && e.pointerType === 'mouse' && e.button !== 0) return;
+      clearTimeout(txLongPressTimer);
+      txLongPressTimer = setTimeout(() => {
+        suppressTxClick = true;
+        enterTxSelectMode(id);
+      }, 420);
+    }
+    function cancelTxLongPress() {
+      clearTimeout(txLongPressTimer);
+      txLongPressTimer = null;
+    }
+    function enterTxSelectMode(id) {
+      txSelectMode = true;
+      selectedTxIds.add(id);
+      if (navigator.vibrate) { try { navigator.vibrate(25); } catch {} }
+      render();
+      if (currentDetailAccountId) openAccountDetails(currentDetailAccountId);
+    }
+    function exitTxSelectMode() {
+      txSelectMode = false;
+      selectedTxIds.clear();
+      updateTxBulkBar();
+      render();
+      if (currentDetailAccountId) openAccountDetails(currentDetailAccountId);
+    }
+    function handleTxRowClick(id) {
+      if (suppressTxClick) { suppressTxClick = false; return; }
+      if (txSelectMode) {
+        if (selectedTxIds.has(id)) selectedTxIds.delete(id);
+        else selectedTxIds.add(id);
+        if (selectedTxIds.size === 0) txSelectMode = false;
+        render();
+        if (currentDetailAccountId) openAccountDetails(currentDetailAccountId);
+        return;
+      }
+      openTransactionDetails(id);
+    }
+    function updateTxBulkBar() {
+      const bar = document.getElementById('tx-bulk-bar');
+      const cnt = document.getElementById('tx-bulk-count');
+      if (!bar || !cnt) return;
+      if (txSelectMode && selectedTxIds.size > 0) {
+        bar.classList.remove('hidden');
+        cnt.textContent = `${selectedTxIds.size} selected`;
+      } else {
+        bar.classList.add('hidden');
+      }
+    }
+    function deleteSelectedTransactions() {
+      if (!selectedTxIds.size) return;
+      if (!confirm(`Delete ${selectedTxIds.size} selected transaction(s)?`)) return;
+      selectedTxIds.forEach(id => {
+        const oldTx = state.transactions.find(t => t.id === id);
+        if (oldTx) {
+          const oldFrom = state.accounts.find(a => a.id === oldTx.accountId);
+          if (oldTx.type === 'transfer') {
+            const oldTo = state.accounts.find(a => a.id === oldTx.toAccountId);
+            if (oldFrom) oldFrom.balance += fromLKR(toLKR(oldTx.amount, oldTx.currency), oldFrom.currency);
+            if (oldTo) oldTo.balance -= fromLKR(toLKR(oldTx.amount, oldTx.currency), oldTo.currency);
+          } else if (oldFrom) {
+            const oldDelta = fromLKR(toLKR(oldTx.amount, oldTx.currency), oldFrom.currency);
+            oldFrom.balance -= oldTx.type === 'income' ? oldDelta : -oldDelta;
+          }
+        }
+      });
+      state.transactions = state.transactions.filter(t => !selectedTxIds.has(t.id));
+      txSelectMode = false;
+      selectedTxIds.clear();
+      saveState();
+      updateTxBulkBar();
+      render();
+      if (currentDetailAccountId) openAccountDetails(currentDetailAccountId);
+      showToast('Selected transactions deleted');
+    }
+
+    function toggleTxCalendarFilter() {
+      const panel = document.getElementById('tx-cal-panel');
+      if (panel) panel.classList.toggle('hidden');
+    }
+    function onTxDateFilterChange(mode) {
+      const dEl = document.getElementById('tx-filter-date');
+      const mEl = document.getElementById('tx-filter-month');
+      if (mode === 'date') {
+        txFilterDate = dEl ? dEl.value : '';
+        txFilterMonth = '';
+        if (mEl) mEl.value = '';
+      } else {
+        txFilterMonth = mEl ? mEl.value : '';
+        txFilterDate = '';
+        if (dEl) dEl.value = '';
+      }
+      render();
+    }
+    function clearTxDateFilter() {
+      txFilterDate = '';
+      txFilterMonth = '';
+      const dEl = document.getElementById('tx-filter-date');
+      const mEl = document.getElementById('tx-filter-month');
+      if (dEl) dEl.value = '';
+      if (mEl) mEl.value = '';
+      render();
+    }
+
+    function openImportAccountPicker(payload) {
+      pendingImportData = payload;
+      const sel = document.getElementById('import-target-account');
+      if (sel) {
+        sel.innerHTML = state.accounts.map(a => `<option value="${a.id}">${escapeHtml(a.name)} (${a.currency})</option>`).join('');
+      }
+      const sum = document.getElementById('import-acc-summary');
+      if (sum) {
+        sum.textContent = `Ready to import ${payload.txns.length} transaction(s) from ${payload.fileName}. Select which account to save them to:`;
+      }
+      openSheet('import-acc-sheet');
+    }
+    function confirmImportToAccount() {
+      if (!pendingImportData) return;
+      const sel = document.getElementById('import-target-account');
+      const targetAccId = sel ? sel.value : (state.accounts[0]?.id || 'a1');
+      const targetAcc = state.accounts.find(a => a.id === targetAccId);
+      const { kind, fullData, txns, fileName } = pendingImportData;
+
+      if (kind === 'json_full' && fullData) {
+        const mergedAccounts = Array.isArray(fullData.accounts) && fullData.accounts.length ? fullData.accounts : state.accounts;
+        const chosenId = mergedAccounts.some(a => a.id === targetAccId) ? targetAccId : (mergedAccounts[0]?.id || targetAccId);
+        const mappedTxns = txns.map((t, i) => ({
+          ...t,
+          id: t.id || ('imp_' + Date.now() + '_' + i),
+          accountId: chosenId
+        }));
+        state = {
+          ...defaultState(),
+          ...fullData,
+          accounts: mergedAccounts,
+          transactions: mappedTxns,
+          rates: { ...DEFAULT_RATES, ...(fullData.rates || {}) }
+        };
+      } else {
+        txns.forEach((t, i) => {
+          const item = {
+            ...t,
+            id: 'imp_' + Date.now() + '_' + i,
+            accountId: targetAccId
+          };
+          state.transactions.unshift(item);
+          if (targetAcc) {
+            const delta = fromLKR(toLKR(item.amount, item.currency), targetAcc.currency);
+            targetAcc.balance += item.type === 'income' ? delta : -delta;
+          }
+        });
+      }
+
+      saveState();
+      applyTheme();
+      render();
+      closeSheet('import-acc-sheet');
+      setBackupStatus(`Imported ${txns.length} transaction(s) from ${fileName} to ${targetAcc ? targetAcc.name : 'selected account'}.`);
+      showToast(`Imported ${txns.length} transaction(s)`);
+      pendingImportData = null;
+    }
+
     function importBackupFile(e) {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -2253,12 +2510,8 @@
         if (lowerName.endsWith('.json') || text.trim().startsWith('{')) {
           try {
             const data = JSON.parse(text);
-            state = { ...defaultState(), ...data, rates: { ...DEFAULT_RATES, ...(data.rates || {}) } };
-            saveState();
-            applyTheme();
-            render();
-            setBackupStatus(`JSON backup restored from ${file.name}.`);
-            alert('JSON backup restored.');
+            const txns = Array.isArray(data.transactions) ? data.transactions : [];
+            openImportAccountPicker({ kind: 'json_full', fullData: data, txns, fileName: file.name });
           } catch {
             setBackupStatus('Invalid JSON backup file.');
             alert('Invalid JSON backup file.');
@@ -2289,10 +2542,10 @@
           const header = parseCSVLine(rawLines[0]).map(h => h.toLowerCase());
           const hasHeader = header.includes('date') || header.includes('amount') || header.includes('type');
           const dataLines = hasHeader ? rawLines.slice(1) : rawLines;
-          let imported = 0;
+          const parsedTxns = [];
           dataLines.forEach(line => {
             const cols = parseCSVLine(line);
-            let date, type, category, amountRaw, currency, accountName;
+            let date, type, category, amountRaw, currency;
             if (hasHeader) {
               const idx = (k) => header.indexOf(k);
               date = idx('date') >= 0 ? cols[idx('date')] : '';
@@ -2300,7 +2553,6 @@
               category = idx('category') >= 0 ? cols[idx('category')] : (idx('title') >= 0 ? cols[idx('title')] : '');
               amountRaw = idx('amount') >= 0 ? cols[idx('amount')] : '';
               currency = idx('currency') >= 0 ? cols[idx('currency')] : 'LKR';
-              accountName = idx('account') >= 0 ? cols[idx('account')] : '';
             } else if (cols.length >= 6) {
               date = cols[1]; type = cols[2]; category = cols[3]; amountRaw = cols[4]; currency = cols[5];
             } else if (cols.length >= 5) {
@@ -2309,25 +2561,20 @@
             const amount = parseFloat(String(amountRaw || '').replace(/[^0-9.-]/g, ''));
             if (!isNaN(amount) && amount > 0) {
               const normType = (type || '').toLowerCase();
-              const matchedAcc = accountName
-                ? state.accounts.find(a => a.name.toLowerCase().includes(accountName.toLowerCase()))
-                : null;
-              state.transactions.unshift({
-                id: 'imp_' + Date.now() + '_' + imported,
+              parsedTxns.push({
                 date: date || todayISO(),
                 type: normType === 'income' ? 'income' : (normType === 'transfer' ? 'transfer' : 'expense'),
-                accountId: (matchedAcc && matchedAcc.id) || state.accounts[0]?.id || 'a1',
                 category: category || 'Imported',
                 amount,
                 currency: ['LKR', 'USD'].includes((currency || '').toUpperCase()) ? currency.toUpperCase() : 'LKR'
               });
-              imported++;
             }
           });
-          saveState();
-          render();
-          setBackupStatus(`Restored ${imported} transaction${imported === 1 ? '' : 's'} from ${file.name}.`);
-          alert(`CSV backup restored: ${imported} transaction${imported === 1 ? '' : 's'} added.`);
+          if (!parsedTxns.length) {
+            setBackupStatus('No valid transactions found in CSV.');
+            return;
+          }
+          openImportAccountPicker({ kind: 'csv', fullData: null, txns: parsedTxns, fileName: file.name });
         }
         e.target.value = '';
       };
@@ -2679,8 +2926,24 @@
 
       const q = (document.getElementById('tx-search')?.value || '').toLowerCase();
       const txFiltered = state.transactions
-        .filter(t => !q || (t.title || '').toLowerCase().includes(q) || t.category.toLowerCase().includes(q) || t.type.toLowerCase().includes(q) || (t.sourceOfFund || '').toLowerCase().includes(q));
+        .filter(t => !q || (t.title || '').toLowerCase().includes(q) || (t.category || '').toLowerCase().includes(q) || (t.type || '').toLowerCase().includes(q) || (t.sourceOfFund || '').toLowerCase().includes(q))
+        .filter(t => {
+          if (txFilterDate && t.date !== txFilterDate) return false;
+          if (txFilterMonth && !String(t.date || '').startsWith(txFilterMonth)) return false;
+          return true;
+        });
+      const chip = document.getElementById('tx-active-filter-chip');
+      if (chip) {
+        if (txFilterDate || txFilterMonth) {
+          chip.classList.remove('hidden');
+          chip.innerHTML = `<span class="pill outline" style="display:inline-flex;align-items:center;gap:8px;">Filter: ${txFilterDate || txFilterMonth} <button type="button" style="border:0;background:transparent;color:inherit;font-weight:700;cursor:pointer;" onclick="clearTxDateFilter()">✕</button></span>`;
+        } else {
+          chip.classList.add('hidden');
+          chip.innerHTML = '';
+        }
+      }
       document.getElementById('tx-list').innerHTML = renderGroupedTxHistory(txFiltered, true);
+      updateTxBulkBar();
 
       document.getElementById('rate-usd').value = state.rates.USD;
       document.getElementById('settings-pin').value = state.pin;
@@ -2760,6 +3023,32 @@
       });
     })();
   </script>
+  <!-- Bulk Delete Action Bar -->
+  <div id="tx-bulk-bar" class="bulk-action-bar hidden">
+    <div class="row">
+      <button type="button" class="pill outline" onclick="exitTxSelectMode()">Cancel</button>
+      <strong id="tx-bulk-count" style="font-size:13px;">0 selected</strong>
+    </div>
+    <button type="button" class="pill active" style="background:var(--danger);color:#fff;" onclick="deleteSelectedTransactions()">Delete Selected</button>
+  </div>
+
+  <!-- CSV / JSON Import Account Picker Sheet -->
+  <div id="import-acc-sheet" class="sheet-backdrop top hidden" onclick="backdropClose(event,'import-acc-sheet')">
+    <div class="sheet">
+      <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+        <div class="row">
+          <button class="icon-btn" title="Back" onclick="closeSheet('import-acc-sheet')">←</button>
+          <h3 style="margin:0;">Select Account for Import</h3>
+        </div>
+        <button class="icon-btn" onclick="closeSheet('import-acc-sheet')">✕</button>
+      </div>
+      <div id="import-acc-summary" class="muted" style="margin-bottom:10px;">Choose which account these imported transactions should be saved to.</div>
+      <label class="muted" style="display:block;margin-bottom:4px;">Save to Account</label>
+      <select id="import-target-account"></select>
+      <button type="button" class="btn" onclick="confirmImportToAccount()">Import &amp; Save</button>
+    </div>
+  </div>
+
   <div id="app-toast" class="toast-pill" role="status" aria-live="polite"></div>
 </body>
 </html>
