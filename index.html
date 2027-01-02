@@ -954,6 +954,32 @@
         <button class="btn secondary" onclick="savePin()">Save PIN</button>
       </div>
 
+      <div class="card" id="cloud-sync-card">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+          <div>
+            <div style="font-weight:700;">Google Cloud Sync (Firebase)</div>
+            <div id="fb-sync-status" class="muted">Not signed in — local storage only</div>
+          </div>
+          <span id="fb-user-pill" class="pill outline hidden"></span>
+        </div>
+        <div id="fb-signed-out-actions">
+          <button type="button" class="btn" style="margin-bottom:8px;" onclick="fbSignInGoogle()">Sign in with Google</button>
+          <div class="muted">Sign in to auto-backup &amp; restore your accounts, transactions, budgets, and subscriptions across devices.</div>
+        </div>
+        <div id="fb-signed-in-actions" class="hidden">
+          <div class="grid-2" style="margin-bottom:8px;">
+            <button type="button" class="btn" onclick="fbPushState(true)">Sync Now</button>
+            <button type="button" class="btn secondary" onclick="fbPullState(true)">Restore</button>
+          </div>
+          <button type="button" class="btn danger" onclick="fbSignOut()">Sign out</button>
+        </div>
+        <details style="margin-top:10px;">
+          <summary class="muted" style="cursor:pointer;font-weight:600;">Firebase Config Setup</summary>
+          <textarea id="fb-config-input" rows="5" placeholder='Paste firebaseConfig JSON here (apiKey, authDomain, projectId, ...)' style="margin-top:8px;font-family:monospace;font-size:12px;"></textarea>
+          <button type="button" class="btn secondary" onclick="saveFbConfig()">Save Firebase Config</button>
+        </details>
+      </div>
+
       <div class="card">
         <div style="font-weight:700;margin-bottom:8px;">Backup & Restore</div>
         <button class="btn secondary" style="margin-bottom:8px;" onclick="exportJSON()">Export JSON Backup</button>
@@ -1443,6 +1469,7 @@
 
     function saveState() {
       persistAccountLogosToIDB();
+      if (typeof fbSchedulePush === 'function') fbSchedulePush();
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch {
@@ -3114,5 +3141,221 @@
   </div>
 
   <div id="app-toast" class="toast-pill" role="status" aria-live="polite"></div>
+  <!-- Firebase Cloud Sync (Google Sign-In + Firestore) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script>
+    const FB_CONFIG_KEY = 'wallet_firebase_config_v1';
+    // Optional: Paste your firebaseConfig object directly here so it works on any device without entering it again
+    const HARDCODED_FIREBASE_CONFIG = null;
+
+    let fbAuth = null;
+    let fbDb = null;
+    let fbUser = null;
+    let fbPushTimer = null;
+
+    function getActiveFbConfig() {
+      if (HARDCODED_FIREBASE_CONFIG && HARDCODED_FIREBASE_CONFIG.apiKey) return HARDCODED_FIREBASE_CONFIG;
+      try {
+        const raw = localStorage.getItem(FB_CONFIG_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && parsed.apiKey ? parsed : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function setFbStatus(msg) {
+      const el = document.getElementById('fb-sync-status');
+      if (el) el.textContent = msg;
+    }
+
+    function updateFbUI() {
+      const signedOutEl = document.getElementById('fb-signed-out-actions');
+      const signedInEl = document.getElementById('fb-signed-in-actions');
+      const pill = document.getElementById('fb-user-pill');
+      const cfgEl = document.getElementById('fb-config-input');
+      const activeCfg = getActiveFbConfig();
+      if (cfgEl && activeCfg && !cfgEl.value) {
+        cfgEl.value = JSON.stringify(activeCfg, null, 2);
+      }
+      if (fbUser) {
+        signedOutEl?.classList.add('hidden');
+        signedInEl?.classList.remove('hidden');
+        if (pill) {
+          pill.classList.remove('hidden');
+          pill.textContent = fbUser.email || fbUser.displayName || 'Connected';
+        }
+      } else {
+        signedOutEl?.classList.remove('hidden');
+        signedInEl?.classList.add('hidden');
+        pill?.classList.add('hidden');
+      }
+    }
+
+    function initFirebase() {
+      const cfg = getActiveFbConfig();
+      if (!cfg) {
+        setFbStatus('Setup needed: paste firebaseConfig below');
+        updateFbUI();
+        return false;
+      }
+      if (!window.firebase) {
+        setFbStatus('Offline — Firebase SDK unavailable');
+        return false;
+      }
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(cfg);
+        }
+        fbAuth = firebase.auth();
+        fbDb = firebase.firestore();
+        fbAuth.onAuthStateChanged(async (user) => {
+          fbUser = user || null;
+          updateFbUI();
+          if (fbUser) {
+            setFbStatus(`Signed in as ${fbUser.email || 'Google user'}`);
+            await fbPullState(false);
+          } else {
+            setFbStatus('Not signed in — local storage only');
+          }
+        });
+        return true;
+      } catch (err) {
+        setFbStatus('Firebase init error: ' + (err?.message || 'check config'));
+        return false;
+      }
+    }
+
+    function saveFbConfig() {
+      const raw = (document.getElementById('fb-config-input')?.value || '').trim();
+      if (!raw) {
+        localStorage.removeItem(FB_CONFIG_KEY);
+        setFbStatus('Firebase config cleared');
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.apiKey || !parsed.projectId) {
+          alert('Please include valid apiKey and projectId in JSON format.');
+          return;
+        }
+        localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(parsed));
+        showToast('Firebase config saved');
+        initFirebase();
+      } catch {
+        alert('Invalid JSON. Make sure keys and string values use double quotes.');
+      }
+    }
+
+    async function fbSignInGoogle() {
+      if (!fbAuth) {
+        const ok = initFirebase();
+        if (!ok) {
+          alert('Please paste your Firebase config JSON in "Firebase Config Setup" first.');
+          return;
+        }
+      }
+      try {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        await fbAuth.signInWithPopup(provider);
+      } catch (err) {
+        if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+          const provider = new firebase.auth.GoogleAuthProvider();
+          await fbAuth.signInWithRedirect(provider);
+        } else {
+          setFbStatus('Sign-in failed: ' + (err?.message || 'error'));
+          alert('Google Sign-In failed: ' + (err?.message || 'Please check authorized domains in Firebase Console.'));
+        }
+      }
+    }
+
+    async function fbSignOut() {
+      if (!fbAuth) return;
+      await fbAuth.signOut();
+      fbUser = null;
+      updateFbUI();
+      setFbStatus('Signed out — local storage only');
+      showToast('Signed out');
+    }
+
+    function buildSlimCloudState() {
+      return {
+        ...state,
+        accounts: (state.accounts || []).map(a => ({ ...a, photo: '' })),
+        samsungId: { ...(state.samsungId || {}), photo: '' }
+      };
+    }
+
+    function fbSchedulePush() {
+      if (!fbUser || !fbDb) return;
+      clearTimeout(fbPushTimer);
+      fbPushTimer = setTimeout(() => fbPushState(false), 1200);
+    }
+
+    async function fbPushState(manual = false) {
+      if (!fbUser || !fbDb) {
+        if (manual) showToast('Sign in with Google first');
+        return;
+      }
+      try {
+        setFbStatus('Syncing to Google Cloud...');
+        await fbDb.collection('wallet_users').doc(fbUser.uid).set({
+          state: buildSlimCloudState(),
+          updatedAt: Date.now()
+        }, { merge: true });
+        const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        setFbStatus(`Synced at ${t}`);
+        if (manual) showToast('Cloud backup saved');
+      } catch (err) {
+        setFbStatus('Sync error: ' + (err?.message || 'failed'));
+        if (manual) alert('Cloud sync failed: ' + (err?.message || 'check Firestore rules'));
+      }
+    }
+
+    async function fbPullState(manual = false) {
+      if (!fbUser || !fbDb) {
+        if (manual) showToast('Sign in with Google first');
+        return;
+      }
+      try {
+        const doc = await fbDb.collection('wallet_users').doc(fbUser.uid).get();
+        if (!doc.exists) {
+          await fbPushState(false);
+          if (manual) showToast('No cloud backup yet — uploaded current data');
+          return;
+        }
+        const remote = doc.data()?.state;
+        if (remote) {
+          const def = defaultState();
+          state = {
+            ...def,
+            ...remote,
+            rates: { ...DEFAULT_RATES, ...(remote.rates || {}) },
+            samsungId: { ...def.samsungId, ...(remote.samsungId || {}) },
+            accounts: Array.isArray(remote.accounts) && remote.accounts.length ? remote.accounts : state.accounts,
+            subscriptions: Array.isArray(remote.subscriptions) && remote.subscriptions.length ? remote.subscriptions : state.subscriptions,
+            budgets: Array.isArray(remote.budgets) && remote.budgets.length ? remote.budgets : state.budgets,
+            transactions: Array.isArray(remote.transactions) ? remote.transactions : state.transactions
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          applyTheme();
+          render();
+          hydrateAccountLogosFromIDB().then(changed => { if (changed) render(); });
+          const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          setFbStatus(`Restored from cloud (${t})`);
+          if (manual) showToast('Data restored from Google Cloud');
+        }
+      } catch (err) {
+        setFbStatus('Restore error: ' + (err?.message || 'failed'));
+        if (manual) alert('Restore failed: ' + (err?.message || 'check Firestore rules'));
+      }
+    }
+
+    window.addEventListener('load', initFirebase);
+  </script>
+
 </body>
 </html>
